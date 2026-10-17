@@ -33,18 +33,23 @@ ssize_t get_file_size(const char *path);
 void VM(int* coms, int n, stack_t* stk, int* labels);
 
 // TODO: STRUCT SPU
-// почему падает? :(
+// регистры, код для вывода квадратов от 1 до 10, функции, рекурсию, бинарный формат
 int main(int argc, char* argv[]) {
     int labels[MX] = {};
     int* coms = NULL;
-    size_t n_coms = assembler("with_labels.asm", "bytecode.txt", &coms, labels);
+    size_t n_coms = assembler("arithmetic.asm", "bytecode.txt", &coms, labels);
     assert(coms != NULL);
+
     // disassembler("code.txt", "copy.asm"); // TODO: MAKE LATER
     // if(!is_equal_files("copy.asm", "code.asm"))
     //    printf("My disassemble dont works!!!\n");
+
+    ON_DBG(
+    printf("This is labels array: ");
     for(int i = 0; i < MX; ++i) {
         printf("%d ", labels[i]);
     } putchar('\n');
+    )
 
     stack_t stk = {};
     size_t len = 10;
@@ -223,6 +228,7 @@ void VM(int* coms, int n, stack_t* stk, int* labels) {
 
         ON_DBG(printf("current command is: <%d>, value = %d\n", comm, value);)
 
+        
         if (comm == 0) {
             return;
         }
@@ -254,6 +260,48 @@ void VM(int* coms, int n, stack_t* stk, int* labels) {
         }
         else if (comm == 7) {
             ip = labels[value];
+        }
+        else if (comm == 8) {
+            MY_TYPE a = Pop(stk, &err);
+            MY_TYPE b = Pop(stk, &err);
+            if(a > b) {
+                ip = labels[value];
+            }
+        }
+        else if (comm == 9) {
+            MY_TYPE a = Pop(stk, &err);
+            MY_TYPE b = Pop(stk, &err);
+            if(a >= b) {
+                ip = labels[value];
+            }
+        }
+        else if (comm == 10) {
+            MY_TYPE a = Pop(stk, &err);
+            MY_TYPE b = Pop(stk, &err);
+            if(a < b) {
+                ip = labels[value];
+            }
+        }
+        else if (comm == 11) {
+            MY_TYPE a = Pop(stk, &err);
+            MY_TYPE b = Pop(stk, &err);
+            if(a <= b) {
+                ip = labels[value];
+            }
+        }
+        else if (comm == 12) {
+            MY_TYPE a = Pop(stk, &err);
+            MY_TYPE b = Pop(stk, &err);
+            if(a == b) {
+                ip = labels[value];
+            }
+        }
+        else if (comm == 13) {
+            MY_TYPE a = Pop(stk, &err);
+            MY_TYPE b = Pop(stk, &err);
+            if(a != b) {
+                ip = labels[value];
+            }
         }
     }
 }
