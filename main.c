@@ -23,32 +23,43 @@ typedef int MY_TYPE;
 #define N_COMMANDS 200
 #define sizearr(x) sizeof(x)/sizeof(x[0])
 
-#include "stack.c"
+#include "./stack/stack.c"
 
-size_t assembler(const char* file_in, const char* file_out, int** coms, int* labels);
+void init_spu(struct SPU* spu);
+size_t assembler(const char* file_in, const char* file_out, const char* file_bin, int* labels);
 void disassembler(const char* file_in, const char* file_out);
 int is_equal_files(const char* file1, const char* file2);
 ssize_t do_input(char** buffer, const char* path);
 ssize_t get_file_size(const char *path);
-void VM(int* coms, int n, stack_t* stk, int* labels);
+void VM(const char* f_bin, int n, stack_t* stk, int* labels);
+
+struct SPU {
+    int n_coms;
+    int labels[MX];
+    stack_t stk;
+    int err;
+};
 
 // TODO: STRUCT SPU
 // регистры, код для вывода квадратов от 1 до 10, функции, рекурсию, бинарный формат
 int main(int argc, char* argv[]) {
     int labels[MX] = {};
-    int* coms = NULL;
-    size_t n_coms = assembler("arithmetic.asm", "bytecode.txt", &coms, labels);
-    assert(coms != NULL);
+    
+    const char input_file[] = "./asm codes/arithmetic.asm";
+    const char debug_file[] = "./bytecode/bytecode.txt";
+    const char code_file[]  = "./bytecode/code.bin";
+
+    size_t n_coms = assembler(input_file, debug_file, code_file, labels);
 
     // disassembler("code.txt", "copy.asm"); // TODO: MAKE LATER
     // if(!is_equal_files("copy.asm", "code.asm"))
     //    printf("My disassemble dont works!!!\n");
 
-    ON_DBG(
-    printf("This is labels array: ");
-    for(int i = 0; i < MX; ++i) {
-        printf("%d ", labels[i]);
-    } putchar('\n');
+    ON_DBG (
+        printf("This is labels array: ");
+        for(int i = 0; i < MX; ++i) {
+            printf("%d ", labels[i]);
+        } putchar('\n');
     )
 
     stack_t stk = {};
@@ -56,14 +67,20 @@ int main(int argc, char* argv[]) {
     int err = 0;
     init_stk(&stk, len, &err ON_DBG(, GET_VAR_NAME(stk1), __FILE__, __LINE__, __FUNCTION__));
 
-    VM(coms, n_coms, &stk, labels);
+    VM(code_file, n_coms, &stk, labels);
 
-    // printf(Top(stk, &err));
-    free(coms);
     return 0;
 }
 
-size_t assembler(const char* file_in, const char* file_out, int** coms, int* labels) {
+void init_spu(struct SPU* spu) {
+    spu -> n_coms = 0;
+    memset(&(spu -> labels), 0, MX*sizeof(int));
+    spu -> err = 0;
+    spu -> stk = {};
+    init_stk(&(spu -> stk), 10, &(spu -> err) ON_DBG(, GET_VAR_NAME(stk1), __FILE__, __LINE__, __FUNCTION__));
+}
+
+size_t assembler(const char* file_in, const char* file_out, const char* file_bin, int* labels) {
     char* buffer = NULL;
     ssize_t m = do_input(&buffer, file_in);
 
@@ -74,9 +91,11 @@ size_t assembler(const char* file_in, const char* file_out, int** coms, int* lab
             ++lines;
     }
 
-    *coms = (int*)calloc(lines * 2, sizeof(int));
+    int* coms = (int*)calloc(lines * 2, sizeof(int)); // умножение на два т.к. в каждой строке не более двух чисел
     size_t n_com = 0;
-    assert(*coms != NULL);
+
+    assert(coms != NULL);
+
     // printf("coms pointer in assembler func %p\n", coms);
     // printf("coms in assembler func %p\n", *coms);
 
@@ -84,6 +103,7 @@ size_t assembler(const char* file_in, const char* file_out, int** coms, int* lab
 
     FILE* f_out = fopen(file_out, "w");
     assert(f_out != NULL);
+    
 
     ssize_t pos = 0;
 
@@ -123,85 +143,97 @@ size_t assembler(const char* file_in, const char* file_out, int** coms, int* lab
         if(curr[0] == ':') {
             char* p = curr + 1;
             int index = atoi(p);
-            labels[index] = n_com; 
+            labels[index] = n_com;
         }
         else if (strcmp(curr, "push") == 0) {
             fprintf(f_out, "1 %d\n", value);
-            (*coms)[n_com++] = 1;
-            (*coms)[n_com++] = value;
+            (coms)[n_com++] = 1;
+            (coms)[n_com++] = value;
         }
         else if (strcmp(curr, "add") == 0) {
             fprintf(f_out, "2\n");
-            (*coms)[n_com++] = 2;
+            (coms)[n_com++] = 2;
         }
         else if (strcmp(curr, "sub") == 0) {
             fprintf(f_out, "3\n");
-            (*coms)[n_com++] = 3;
+            (coms)[n_com++] = 3;
         }
         else if (strcmp(curr, "mul") == 0) {
             fprintf(f_out, "4\n");
-            (*coms)[n_com++] = 4;
+            (coms)[n_com++] = 4;
         }
         else if (strcmp(curr, "div") == 0) {
             fprintf(f_out, "5\n");
-            (*coms)[n_com++] = 5;
+            (coms)[n_com++] = 5;
         }
         else if (strcmp(curr, "out") == 0) {
             fprintf(f_out, "6\n");
-            (*coms)[n_com++] = 6;
+            (coms)[n_com++] = 6;
         }
         else if (strcmp(curr, "jmp") == 0) {
             fprintf(f_out, "7\n %d", value);
-            (*coms)[n_com++] = 7;
-            (*coms)[n_com++] = value;
+            (coms)[n_com++] = 7;
+            (coms)[n_com++] = value;
         }
         else if (strcmp(curr, "ja") == 0) {
             fprintf(f_out, "8\n %d", value);
-            (*coms)[n_com++] = 8;
-            (*coms)[n_com++] = value;
+            (coms)[n_com++] = 8;
+            (coms)[n_com++] = value;
         }
         else if (strcmp(curr, "jae") == 0) {
             fprintf(f_out, "9\n %d", value);
-            (*coms)[n_com++] = 9;
-            (*coms)[n_com++] = value;
+            (coms)[n_com++] = 9;
+            (coms)[n_com++] = value;
         }
         else if (strcmp(curr, "jb") == 0) {
             fprintf(f_out, "10\n %d", value);
-            (*coms)[n_com++] = 10;
-            (*coms)[n_com++] = value;
+            (coms)[n_com++] = 10;
+            (coms)[n_com++] = value;
         }
         else if (strcmp(curr, "jbe") == 0) {
             fprintf(f_out, "11\n %d", value);
-            (*coms)[n_com++] = 11;
-            (*coms)[n_com++] = value;
+            (coms)[n_com++] = 11;
+            (coms)[n_com++] = value;
         }
         else if (strcmp(curr, "je") == 0) {
             fprintf(f_out, "12\n %d", value);
-            (*coms)[n_com++] = 12;
-            (*coms)[n_com++] = value;
+            (coms)[n_com++] = 12;
+            (coms)[n_com++] = value;
         }
         else if (strcmp(curr, "jne") == 0) {
             fprintf(f_out, "13\n %d", value);
-            (*coms)[n_com++] = 13;
-            (*coms)[n_com++] = value;
+            (coms)[n_com++] = 13;
+            (coms)[n_com++] = value;
         }
         else if (strcmp(curr, "hlt") == 0) {
             fprintf(f_out, "0\n");
-            (*coms)[n_com++] = 0;
+            (coms)[n_com++] = 0;
         }
         // Переходим на следующую строку
         if (pos < m && buffer[pos] == '\n')
             ++pos;
     }
-    /*
+
+    ON_DBG( // распечатка массива команд для проверки
     printf("printing coms in assembler func\n");
     assert(coms != NULL);
     for(int i = 0; i < n_com; ++i) {
         printf("%d ", (*coms)[i]);
     } putchar('\n');
-    */
+    )
+
+    // работа с бинарным файлом
+    FILE* f_bin = fopen(file_bin, "wb");
+    assert(f_bin != NULL);
+
+    fwrite(coms, sizeof(int), n_com, f_bin);
+
     fclose(f_out);
+    fclose(f_bin);
+
     free(buffer);
+    free(coms);
+
     return n_com;
 }
 
@@ -213,10 +245,18 @@ int is_equal_files(const char* file1, const char* file2) {
     return 1; // TMP, функция для проверки результата дизассемблера
 }
 
-void VM(int* coms, int n, stack_t* stk, int* labels) {
+void VM(const char* file_bin, int n, stack_t* stk, int* labels) {
     int err = 0; // код ошибки стека
 
     ON_DBG(printf("lines in input bytecode: %d\n", n);)
+
+    FILE* f_bin = fopen(file_bin, "rb");
+    assert(f_bin != NULL);
+
+    int* coms = (int*)calloc(n, sizeof(int));
+    fread(coms, sizeof(int), n, f_bin);
+
+    fclose(f_bin);
 
     for (int ip = 0; ip < n; ) {
         int comm = coms[ip];
@@ -226,8 +266,15 @@ void VM(int* coms, int n, stack_t* stk, int* labels) {
         }
         ++ip;
 
-        ON_DBG(printf("current command is: <%d>, value = %d\n", comm, value);)
-
+        // ON_DBG(printf("current command is: <%d>, value = %d\n", comm, value);)
+        ON_DBG (
+            for(int j = 0; j < n; ++j) {
+                if(j == ip)
+                    printf("\033[1;33;40m%d \033[0m", coms[j]);
+                else
+                    printf("%d ", coms[j]);
+            }
+        )
         
         if (comm == 0) {
             return;
@@ -304,6 +351,8 @@ void VM(int* coms, int n, stack_t* stk, int* labels) {
             }
         }
     }
+
+    free(coms);
 }
 
 
