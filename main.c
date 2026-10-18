@@ -1,3 +1,4 @@
+// #include <TXlib.h>
 #include <stdio.h>
 #include <ctype.h>
 #include <fcntl.h>
@@ -22,7 +23,7 @@
 typedef int MY_TYPE;
 #define MX 30
 #define N_COMMANDS 200
-#define sizearr(x) sizeof(x)/sizeof(x[0])
+// #define sizearr(x) sizeof(x)/sizeof(x[0])
 
 #include "./stack/stack.c"
 
@@ -39,13 +40,16 @@ struct SPU {
     int labels[MX];
     stack_t stk;
     int err;
+    int regs[5];
 };
 
 // TODO: STRUCT SPU
 // регистры, код для вывода квадратов от 1 до 10, функции, рекурсию, бинарный формат
+// комментарии после ;
+// TODO: функции, рекурсия
 int main(int argc, char* argv[]) {
-    
-    const char input_file[] = "./asm codes/arithmetic.asm";
+
+    const char input_file[] = "./asm codes/squares.asm";
     const char debug_file[] = "./bytecode/bytecode.txt";
     const char code_file[]  = "./bytecode/code.bin";
     
@@ -53,15 +57,7 @@ int main(int argc, char* argv[]) {
     init_spu(&spu);
 
     assembler(input_file, debug_file, code_file, &spu);
-    
-  
-    /*
-    int labels[MX] = {};
-    stack_t stk = {};
-    size_t len = 10;
-    int err = 0;
-    init_stk(&stk, len, &err ON_DBG(, GET_VAR_NAME(stk1), __FILE__, __LINE__, __FUNCTION__));
-    */
+
     // disassembler("code.txt", "copy.asm"); // TODO: MAKE LATER
     // if(!is_equal_files("copy.asm", "code.asm"))
     //    printf("My disassemble dont works!!!\n");
@@ -82,6 +78,7 @@ int main(int argc, char* argv[]) {
 void init_spu(struct SPU* spu) {
     spu -> n_coms = 0;
     memset(&(spu -> labels), 0, MX*sizeof(int));
+    memset(&(spu -> regs), 0, 5*sizeof(int));
     spu -> err = 0;
     spu -> stk = {};
     init_stk(&(spu -> stk), 10, &(spu -> err) ON_DBG(, GET_VAR_NAME(stk_in_spu), __FILE__, __LINE__, __FUNCTION__));
@@ -138,84 +135,127 @@ void assembler(const char* file_in, const char* file_out, const char* file_bin, 
         // в команду "push" и число 123
 
         char* space = strchr(curr, ' ');
-
+        char* str_value = NULL;
         if (space != NULL) {
             *space = '\0';
-
-            char* str_value = space + 1;
-            value = atoi(str_value);
+            str_value = space + 1;
         }
 
+        int cmd = 0;
+
         ON_DBG(printf("current str is: <%s>, value = %d\n", curr, value);)
-        if(curr[0] == ':') {
+        if(j > 0 && curr[j - 1] == ':') {
             char* p = curr + 1;
             int index = atoi(p);
             spu -> labels[index] = n_com;
         }
+
+        // M R K -- левые три байта команд push и pop, M - memory, R - register, K - const
         else if (strcmp(curr, "push") == 0) {
-            fprintf(f_out, "1 %d\n", value);
-            (coms)[n_com++] = 1;
-            (coms)[n_com++] = value;
+            if(*str_value - '0' >= 0 && *str_value - '0' <= 9) {
+                cmd = 0x21;
+                value = atoi(str_value);
+            } else if(strcmp(str_value, "ax") == 0) {
+                cmd = 0x41;
+                value = 1;
+            } else if(strcmp(str_value, "bx") == 0) {
+                cmd = 0x41;
+                value = 2;
+            } else if(strcmp(str_value, "cx") == 0) {
+                cmd = 0x41;
+                value = 3;
+            } else if(strcmp(str_value, "dx") == 0) {
+                cmd = 0x41;
+                value = 4;
+            }
+            fprintf(f_out, "%d %d\n", cmd, value);
+            coms[n_com++] = cmd;
+            coms[n_com++] = value;
+        }
+        else if (strcmp(curr, "pop") == 0) {
+            if(space == NULL) {
+                cmd = 0xE;
+                fprintf(f_out, "%d\n", cmd);
+                coms[n_com++] = cmd;
+            } else {
+                if(strcmp(str_value, "ax") == 0) {
+                    cmd = 0x4E;
+                    value = 1;
+                } else if(strcmp(str_value, "bx") == 0) {
+                    cmd = 0x4E;
+                    value = 2;
+                } else if(strcmp(str_value, "cx") == 0) {
+                    cmd = 0x4E;
+                    value = 3;
+                } else if(strcmp(str_value, "dx") == 0) {
+                    cmd = 0x4E;
+                    value = 4;
+                }
+                fprintf(f_out, "%d %d\n", cmd, value);
+                coms[n_com++] = cmd;
+                coms[n_com++] = value;
+            }
         }
         else if (strcmp(curr, "add") == 0) {
             fprintf(f_out, "2\n");
-            (coms)[n_com++] = 2;
+            coms[n_com++] = 2;
         }
         else if (strcmp(curr, "sub") == 0) {
             fprintf(f_out, "3\n");
-            (coms)[n_com++] = 3;
+            coms[n_com++] = 3;
         }
         else if (strcmp(curr, "mul") == 0) {
             fprintf(f_out, "4\n");
-            (coms)[n_com++] = 4;
+            coms[n_com++] = 4;
         }
         else if (strcmp(curr, "div") == 0) {
             fprintf(f_out, "5\n");
-            (coms)[n_com++] = 5;
+            coms[n_com++] = 5;
         }
         else if (strcmp(curr, "out") == 0) {
             fprintf(f_out, "6\n");
-            (coms)[n_com++] = 6;
+            coms[n_com++] = 6;
         }
         else if (strcmp(curr, "jmp") == 0) {
             fprintf(f_out, "7\n %d", value);
-            (coms)[n_com++] = 7;
-            (coms)[n_com++] = value;
+            coms[n_com++] = 7;
+            coms[n_com++] = value;
         }
         else if (strcmp(curr, "ja") == 0) {
             fprintf(f_out, "8\n %d", value);
-            (coms)[n_com++] = 8;
-            (coms)[n_com++] = value;
+            coms[n_com++] = 8;
+            coms[n_com++] = value;
         }
         else if (strcmp(curr, "jae") == 0) {
             fprintf(f_out, "9\n %d", value);
-            (coms)[n_com++] = 9;
-            (coms)[n_com++] = value;
+            coms[n_com++] = 9;
+            coms[n_com++] = value;
         }
         else if (strcmp(curr, "jb") == 0) {
             fprintf(f_out, "10\n %d", value);
-            (coms)[n_com++] = 10;
-            (coms)[n_com++] = value;
+            coms[n_com++] = 10;
+            coms[n_com++] = value;
         }
         else if (strcmp(curr, "jbe") == 0) {
             fprintf(f_out, "11\n %d", value);
-            (coms)[n_com++] = 11;
-            (coms)[n_com++] = value;
+            coms[n_com++] = 11;
+            coms[n_com++] = value;
         }
         else if (strcmp(curr, "je") == 0) {
             fprintf(f_out, "12\n %d", value);
-            (coms)[n_com++] = 12;
-            (coms)[n_com++] = value;
+            coms[n_com++] = 12;
+            coms[n_com++] = value;
         }
         else if (strcmp(curr, "jne") == 0) {
             fprintf(f_out, "13\n %d", value);
-            (coms)[n_com++] = 13;
-            (coms)[n_com++] = value;
+            coms[n_com++] = 13;
+            coms[n_com++] = value;
         }
         else if (strcmp(curr, "hlt") == 0) {
             fprintf(f_out, "0\n");
-            (coms)[n_com++] = 0;
+            coms[n_com++] = 0;
         }
+        
         // Переходим на следующую строку
         if (pos < m && buffer[pos] == '\n')
             ++pos;
@@ -245,7 +285,7 @@ void assembler(const char* file_in, const char* file_out, const char* file_bin, 
 }
 
 void disassembler(const char* file_in, const char* file_out) {
-    return;
+    return; // сделай потом 
 }
 
 int is_equal_files(const char* file1, const char* file2) {
@@ -275,12 +315,15 @@ void VM(const char* file_bin, struct SPU* spu) {
                     printf("%d ", coms[j]);
             }
             printf(" Top of stack is %d\n", Top(&(spu -> stk), &(spu -> err)));
-
+            printf("Current registers: ");
+            for(int j = 0; j < 5; ++j) {
+                printf("%d ", (spu -> regs)[j]);
+            } putchar('\n');            
         )
 
         int comm = coms[ip];
         int value = 0;
-        if(comm == 1 || (comm >= 7 && comm <= 13)) {
+        if(comm == 33 || comm == 65 || comm == 129 || comm == 0x4E || comm == 0x8E || (comm >= 7 && comm <= 13)) {
             value = coms[++ip];
         }
         ++ip;
@@ -290,8 +333,19 @@ void VM(const char* file_bin, struct SPU* spu) {
         if (comm == 0) {
             return;
         }
-        else if (comm == 1) {
-            Push(&(spu -> stk), value, &(spu -> err));
+        else if (comm == 33 || comm == 65 || comm == 129) { // Push с разными типами аргументов
+            if(comm == 33) {
+                Push(&(spu -> stk), value, &(spu -> err));
+            } else if(comm == 65) {
+                Push(&(spu -> stk), (spu -> regs)[value], &(spu -> err));
+            } // добавить команду для памяти а также блок если несколько единиц, т.е. [CX+67] и др
+        }
+        else if (comm == 0xE || comm == 0x4E || comm == 0x8E) { // Pop с разными типами аргументов
+            if(comm == 0xE) {
+                Pop(&(spu -> stk), &(spu -> err));
+            } else if(comm == 0x4E) {
+                (spu -> regs)[value] = Pop(&(spu -> stk), &(spu -> err));
+            } // добавить pop в память
         }
         else if (comm == 2) {
             MY_TYPE a = Pop(&(spu -> stk), &(spu -> err));
