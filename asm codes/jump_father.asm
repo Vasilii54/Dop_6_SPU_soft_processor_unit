@@ -10,6 +10,8 @@ out
 ; у меня есть текстовые метки :)
 forward:; комментарий
 
+jmp hello
+hello:
 out
 push 12345
 out

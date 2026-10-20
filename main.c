@@ -40,6 +40,7 @@ struct SPU {
     int n_coms;
     int labels[MX];
     stack_t stk;
+    stack_t stk_calls;
     int err;
     int regs[5];
 };
@@ -49,11 +50,16 @@ struct SPU {
 // комментарии после ;
 // TODO: функции, рекурсия
 // TODO: двупроходное ассемблирование для прыжков вперёд
+// в конце добавить команду in
 
+// TODO: в чём дело с функциями??
+
+// TODO: можно разбить всё на разные файлы, сделать четвёртый с enum и include библиотек
 int main(int argc, char* argv[]) {
     // const char input_file[] = "./asm codes/trivial.asm";
     // const char input_file[] = "./asm codes/squares.asm";
-    const char input_file[] = "./asm codes/jump_father.asm";
+    // const char input_file[] = "./asm codes/jump_father.asm";
+    const char input_file[] = "./asm codes/squares_with_functions.asm";
     const char debug_file[] = "./bytecode/bytecode.txt";
     const char code_file[]  = "./bytecode/code.bin";
     
@@ -86,6 +92,7 @@ void init_spu(struct SPU* spu) {
     spu -> err = 0;
     spu -> stk = {};
     init_stk(&(spu -> stk), 10, &(spu -> err) ON_DBG(, GET_VAR_NAME(stk_in_spu), __FILE__, __LINE__, __FUNCTION__));
+    init_stk(&(spu -> stk_calls), 10, &(spu -> err) ON_DBG(, GET_VAR_NAME(stk_calls_in_spu), __FILE__, __LINE__, __FUNCTION__));
 }
 
 void assembler(const char* file_in, const char* file_out, const char* file_bin, struct SPU* spu) {
@@ -274,6 +281,12 @@ void assembler(const char* file_in, const char* file_out, const char* file_bin, 
             // coms[n_com++] = value;
             n_com += 2;
         }
+        else if (strcmp(curr, "call") == 0) {
+            n_com += 2;
+        }
+        else if (strcmp(curr, "ret") == 0) {
+            n_com += 1;
+        }
         else if (strcmp(curr, "hlt") == 0) {
             // fprintf(f_out, "0\n");
             // coms[n_com++] = 0;
@@ -425,9 +438,20 @@ void assembler(const char* file_in, const char* file_out, const char* file_bin, 
             coms[n_com++] = value;
         }
         else if (strcmp(curr, "jne") == 0) {
+            value = get_num_of_label(str_value, names_labels);
             fprintf(f_out, "13\n %d", value);
             coms[n_com++] = 13;
             coms[n_com++] = value;
+        }
+        else if (strcmp(curr, "call") == 0) {
+            value = get_num_of_label(str_value, names_labels);
+            fprintf(f_out, "15\n %d", value);
+            coms[n_com++] = 15;
+            coms[n_com++] = value;
+        }
+        else if (strcmp(curr, "ret") == 0) {
+            fprintf(f_out, "16\n");
+            coms[n_com++] = 16;
         }
         else if (strcmp(curr, "hlt") == 0) {
             fprintf(f_out, "0\n");
@@ -510,13 +534,13 @@ void VM(const char* file_bin, struct SPU* spu) {
 
         int comm = coms[ip];
         int value = 0;
-        if(comm == 33 || comm == 65 || comm == 129 || comm == 0x4E || comm == 0x8E || (comm >= 7 && comm <= 13)) {
+        if(comm == 33 || comm == 65 || comm == 129 || comm == 0x4E || comm == 0x8E || (comm >= 7 && comm <= 14)) {
             value = coms[++ip];
         }
         ++ip;
 
-        // ON_DBG(printf("current command is: <%d>, value = %d\n", comm, value);)
-        
+        ON_DBG(printf("current command is: <%d>, value = %d\n", comm, value);)
+
         if (comm == 0) {
             return;
         } // к одному виду
@@ -601,6 +625,16 @@ void VM(const char* file_bin, struct SPU* spu) {
             if(a != b) {
                 ip = spu -> labels[value];
             }
+        }
+        else if (comm == 15) {
+            ON_DBG(printf("I am in 14 command!!!!!!!!!!!!\n");)
+            Push(&(spu -> stk_calls), ip + 1, &(spu -> err)); // + 1 чтобы вернуться не на call а на следующее за ним
+            ON_DBG(printf("Top of stk_calls is: %d\nPrevious ip is %d", Top(&(spu -> stk_calls), &(spu -> err)), ip);)
+            ip = spu -> labels[value];
+            ON_DBG(printf("Now ip is %d\n", ip);)
+        }
+        else if (comm == 16) {
+            ip = Pop(&(spu -> stk_calls), &(spu -> err));
         }
     }
 
