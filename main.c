@@ -34,6 +34,7 @@ int is_equal_files(const char* file1, const char* file2);
 ssize_t do_input(char** buffer, const char* path);
 ssize_t get_file_size(const char *path);
 void VM(const char* f_bin, struct SPU* spu);
+int get_num_of_label(char *str_value, char** names_labels);
 
 struct SPU {
     int n_coms;
@@ -49,8 +50,9 @@ struct SPU {
 // TODO: функции, рекурсия
 // TODO: двупроходное ассемблирование для прыжков вперёд
 int main(int argc, char* argv[]) {
-
-    const char input_file[] = "./asm codes/jump_father.asm";
+    // const char input_file[] = "./asm codes/trivial.asm";
+    const char input_file[] = "./asm codes/squares.asm";
+    // const char input_file[] = "./asm codes/jump_father.asm";
     const char debug_file[] = "./bytecode/bytecode.txt";
     const char code_file[]  = "./bytecode/code.bin";
     
@@ -109,9 +111,13 @@ void assembler(const char* file_in, const char* file_out, const char* file_bin, 
     FILE* f_out = fopen(file_out, "w");
     assert(f_out != NULL);
     
-
     ssize_t pos = 0;
-    // size_t label = 0;
+    size_t label = 0;
+    char** names_labels = (char**)calloc(MX, sizeof(char*));
+    for(int i = 0; i < MX; ++i) {
+        names_labels[i] = (char*)calloc(MX, sizeof(char));
+    }
+    assert(names_labels != NULL);
 
     for (int i = 0; i < lines; ++i) {
         char curr[MX] = {};
@@ -119,6 +125,7 @@ void assembler(const char* file_in, const char* file_out, const char* file_bin, 
 
         int j = 0;
 
+        
         // Читаем одну строку
         while (pos < m && buffer[pos] != '\n' && buffer[pos] != '\0') {
             if (j < MX - 1) {
@@ -145,12 +152,18 @@ void assembler(const char* file_in, const char* file_out, const char* file_bin, 
 
         int cmd = 0;
 
-        ON_DBG(printf("current str is: <%s>, value = %d\n", curr, value);)
 
-        if(j > 0 && curr[j - 1] == ':') {
-            char* p = curr + 1;
-            int index = atoi(p);
-            spu -> labels[index] = n_com;
+        if(j > 0 && curr[j - 1] == ':') { // встретило метку
+            // char* p = curr + 1;
+            curr[j - 1] = '\0';
+
+            ON_DBG(("We met label, names_labels pointer is %p, label is %d \n", &names_labels, label);)
+            
+            strcpy(names_labels[label], curr); // обработка текстовых меток
+            
+            ON_DBG(("It is copied name of label: <%s>\n", names_labels[label]);)
+            // int index = atoi(p);
+            spu -> labels[label++] = n_com;
         }
 
         // M R K -- левые три байта команд push и pop, M - memory, R - register, K - const
@@ -211,31 +224,37 @@ void assembler(const char* file_in, const char* file_out, const char* file_bin, 
             coms[n_com++] = 6;
         }
         else if (strcmp(curr, "jmp") == 0) {
+            value = get_num_of_label(str_value, names_labels);
             fprintf(f_out, "7\n %d", value);
             coms[n_com++] = 7;
             coms[n_com++] = value;
         }
         else if (strcmp(curr, "ja") == 0) {
+            value = get_num_of_label(str_value, names_labels);
             fprintf(f_out, "8\n %d", value);
             coms[n_com++] = 8;
             coms[n_com++] = value;
         }
         else if (strcmp(curr, "jae") == 0) {
+            value = get_num_of_label(str_value, names_labels);
             fprintf(f_out, "9\n %d", value);
             coms[n_com++] = 9;
             coms[n_com++] = value;
         }
         else if (strcmp(curr, "jb") == 0) {
+            value = get_num_of_label(str_value, names_labels);
             fprintf(f_out, "10\n %d", value);
             coms[n_com++] = 10;
             coms[n_com++] = value;
         }
         else if (strcmp(curr, "jbe") == 0) {
+            value = get_num_of_label(str_value, names_labels);
             fprintf(f_out, "11\n %d", value);
             coms[n_com++] = 11;
             coms[n_com++] = value;
         }
         else if (strcmp(curr, "je") == 0) {
+            value = get_num_of_label(str_value, names_labels);
             fprintf(f_out, "12\n %d", value);
             coms[n_com++] = 12;
             coms[n_com++] = value;
@@ -253,6 +272,8 @@ void assembler(const char* file_in, const char* file_out, const char* file_bin, 
         // Переходим на следующую строку
         if (pos < m && buffer[pos] == '\n')
             ++pos;
+
+        ON_DBG(printf("current str is: <%s>, value = %d\n", curr, value);)
     }
 
     spu -> n_coms = n_com;
@@ -264,7 +285,13 @@ void assembler(const char* file_in, const char* file_out, const char* file_bin, 
         for(int i = 0; i < n_com; ++i) {
             printf("%d ", coms[i]);
         } putchar('\n');
+
+        printf("It is names of labels array:\n");
+        for(int i = 0; i < MX; ++i) {
+            printf("%d %s\n", i, names_labels[i]);
+        } putchar('\n');
     )
+    
 
     // работа с бинарным файлом
     FILE* f_bin = fopen(file_bin, "wb");
@@ -413,6 +440,15 @@ void VM(const char* file_bin, struct SPU* spu) {
     }
 
     free(coms);
+}
+
+int get_num_of_label(char *str_value, char** names_labels) {
+    for(int i = 0; i < MX; ++i) {
+        if(strcmp(str_value, names_labels[i]) == 0) {
+            return i;
+        }
+    }
+    return -1;
 }
 
 

@@ -1,6 +1,6 @@
 push 1
 pop ax
-1:
+beginning_cycle:
 push ax
 push ax
 mul
@@ -12,7 +12,7 @@ add
 pop ax
 push 16
 push ax
-jbe 1
+jbe beginning_cycle
 
 push 67
 pop cx
