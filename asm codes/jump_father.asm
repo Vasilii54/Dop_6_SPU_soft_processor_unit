@@ -1,14 +1,14 @@
 push 111
 push 10
-push 20
+push 20; теперь я могу добавлять комментарии :)
 
-ja 1
+ja forward
 
 push 67
 push 67
 out
-
-1:
+; у меня есть текстовые метки :)
+forward:; комментарий
 
 out
 push 12345
