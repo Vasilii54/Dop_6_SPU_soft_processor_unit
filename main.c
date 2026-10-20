@@ -47,16 +47,17 @@ struct SPU {
 // регистры, код для вывода квадратов от 1 до 10, функции, рекурсию, бинарный формат
 // комментарии после ;
 // TODO: функции, рекурсия
+// TODO: двупроходное ассемблирование для прыжков вперёд
 int main(int argc, char* argv[]) {
 
-    const char input_file[] = "./asm codes/squares.asm";
+    const char input_file[] = "./asm codes/jump_father.asm";
     const char debug_file[] = "./bytecode/bytecode.txt";
     const char code_file[]  = "./bytecode/code.bin";
     
     struct SPU spu = {};
     init_spu(&spu);
 
-    assembler(input_file, debug_file, code_file, &spu);
+    assembler(input_file, debug_file, code_file, &spu); // передаётся указатель на spu чтобы записывать метки
 
     // disassembler("code.txt", "copy.asm"); // TODO: MAKE LATER
     // if(!is_equal_files("copy.asm", "code.asm"))
@@ -110,6 +111,7 @@ void assembler(const char* file_in, const char* file_out, const char* file_bin, 
     
 
     ssize_t pos = 0;
+    // size_t label = 0;
 
     for (int i = 0; i < lines; ++i) {
         char curr[MX] = {};
@@ -144,6 +146,7 @@ void assembler(const char* file_in, const char* file_out, const char* file_bin, 
         int cmd = 0;
 
         ON_DBG(printf("current str is: <%s>, value = %d\n", curr, value);)
+
         if(j > 0 && curr[j - 1] == ':') {
             char* p = curr + 1;
             int index = atoi(p);
@@ -153,21 +156,12 @@ void assembler(const char* file_in, const char* file_out, const char* file_bin, 
         // M R K -- левые три байта команд push и pop, M - memory, R - register, K - const
         else if (strcmp(curr, "push") == 0) {
             if(*str_value - '0' >= 0 && *str_value - '0' <= 9) {
-                cmd = 0x21;
+                cmd = 0x21; // enum
                 value = atoi(str_value);
-            } else if(strcmp(str_value, "ax") == 0) {
+            } else {
                 cmd = 0x41;
-                value = 1;
-            } else if(strcmp(str_value, "bx") == 0) {
-                cmd = 0x41;
-                value = 2;
-            } else if(strcmp(str_value, "cx") == 0) {
-                cmd = 0x41;
-                value = 3;
-            } else if(strcmp(str_value, "dx") == 0) {
-                cmd = 0x41;
-                value = 4;
-            }
+                value = *str_value - 'a' + 1;
+            } 
             fprintf(f_out, "%d %d\n", cmd, value);
             coms[n_com++] = cmd;
             coms[n_com++] = value;
@@ -263,7 +257,8 @@ void assembler(const char* file_in, const char* file_out, const char* file_bin, 
 
     spu -> n_coms = n_com;
 
-    ON_DBG( // распечатка массива команд для проверки
+    ON_DBG
+    ( // распечатка массива команд для проверки
         printf("printing coms in assembler func\n");
         assert(coms != NULL);
         for(int i = 0; i < n_com; ++i) {
@@ -332,7 +327,7 @@ void VM(const char* file_bin, struct SPU* spu) {
         
         if (comm == 0) {
             return;
-        }
+        } // к одному виду
         else if (comm == 33 || comm == 65 || comm == 129) { // Push с разными типами аргументов
             if(comm == 33) {
                 Push(&(spu -> stk), value, &(spu -> err));

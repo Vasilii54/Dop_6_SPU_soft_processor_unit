@@ -13,4 +13,10 @@ pop ax
 push 16
 push ax
 jbe 1
+
+push 67
+pop cx
+push cx
+out
+
 hlt
