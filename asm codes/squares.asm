@@ -2,13 +2,13 @@ push 1
 pop ax
 beginning_cycle:
 push ax
-push ax
+push ax; first comment
 mul
 out
-pop
+pop; second comment
 push ax
 push 1
-add
+add; комментарий на русском
 pop ax
 push 16
 push ax

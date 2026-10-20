@@ -138,6 +138,11 @@ void assembler(const char* file_in, const char* file_out, const char* file_bin, 
 
         curr[j] = '\0';
 
+        char* comment_start = strchr(curr, ';');
+        if(comment_start != NULL) {
+            *comment_start = '\0';
+        }
+
         // После команды идёт число:
         // превращаем, например,
         // "push 123"
