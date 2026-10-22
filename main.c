@@ -34,6 +34,7 @@ ssize_t do_input(char** buffer, const char* path);
 ssize_t get_file_size(const char *path);
 void VM(const char* f_bin, struct SPU* spu);
 int get_num_of_label(char *str_value, char** names_labels);
+uint32_t get_num_comm(char* curr);
 
 enum commands {
     hlt = 0,
@@ -51,7 +52,26 @@ enum commands {
     jne,
     call = 15,
     ret
-    // продолжи потом, но убери отсюда push и pop
+};
+
+enum commands_keys {
+    popk = 7368560,
+    pushk = 1752397168,
+    addk = 6579297,
+    subk = 6452595,
+    mulk = 7107949,
+    divik = 1769367908,
+    outk = 7632239,
+    jmpk = 7368042,
+    jak = 1778409834, // почему это двубуквенное слово но ключ больше чем у трёхбуквенного??
+    jaek = 6644074,
+    jbk = 1778410090,
+    jbek = 6644330,
+    jek = 1778410858,
+    jnek = 6647402,
+    callk = 1819042147,
+    retk = 7628146,
+    hltk = 7629928
 };
 
 struct SPU {
@@ -197,121 +217,36 @@ void assembler(const char* file_in, const char* file_out, const char* file_bin, 
             spu -> labels[label++] = n_com;
         }
 
-        // M R K -- левые три байта команд push и pop, M - memory, R - register, K - const
-        else if (strcmp(curr, "push") == 0) {
-            if(*str_value - '0' >= 0 && *str_value - '0' <= 9) {
-                cmd = 0x21; // enum
-                value = atoi(str_value);
-            } else {
-                cmd = 0x41;
-                value = *str_value - 'a' + 1;
-            } 
-            // fprintf(f_out, "%d %d\n", cmd, value);
-            // coms[n_com++] = cmd;
-            // coms[n_com++] = value;
-            n_com += 2;
-        }
-        else if (strcmp(curr, "pop") == 0) {
-            if(space == NULL) {
-                cmd = 0xE;
-                // fprintf(f_out, "%d\n", cmd);
-                // coms[n_com++] = cmd;
-                n_com++;
-            } else {
-                cmd = 0x4E;
-                value = *str_value - 'a' + 1;
-
-                // fprintf(f_out, "%d %d\n", cmd, value);
-                // coms[n_com++] = cmd;
-                // coms[n_com++] = value;
-                n_com += 2;
+        // если это не метка определяем сдвиг n_com
+        else if(*curr != '\0') { // условие нужно для пропуска пустых строк
+            uint32_t num = get_num_comm(curr);
+            switch (num)
+            {   
+                case popk: // команда pop может иметь ноль или один аргумент -> разный сдвиг
+                    if(space == NULL) n_com++;
+                    else n_com += 2;
+                    break;
+                case pushk: n_com += 2; break;
+                case addk:  n_com += 1; break;
+                case subk:  n_com += 1; break;
+                case mulk:  n_com += 1; break;
+                case divik: n_com += 1; break;
+                case outk:  n_com += 1; break;
+                case jmpk:  n_com += 2; break;
+                case jak:   n_com += 2; break;
+                case jaek:  n_com += 2; break;
+                case jbk:   n_com += 2; break;
+                case jbek:  n_com += 2; break;
+                case jek:   n_com += 2; break;
+                case jnek:  n_com += 2; break;
+                case callk: n_com += 2; break;
+                case retk:  n_com += 1; break;
+                case hltk:  n_com += 1; break;
+            
+                default: printf("Error! Undefined command is assembler: <%s>\n", curr);
             }
         }
-        else if (strcmp(curr, "add") == 0) {
-            // fprintf(f_out, "2\n");
-            // coms[n_com++] = 2;
-            n_com++;
-        }
-        else if (strcmp(curr, "sub") == 0) {
-            // fprintf(f_out, "3\n");
-            // coms[n_com++] = 3;
-            n_com++;
-        }
-        else if (strcmp(curr, "mul") == 0) {
-            // fprintf(f_out, "4\n");
-            // coms[n_com++] = 4;
-            n_com++;
-        }
-        else if (strcmp(curr, "div") == 0) {
-            // fprintf(f_out, "5\n");
-            // coms[n_com++] = 5;
-            n_com++;
-        }
-        else if (strcmp(curr, "out") == 0) {
-            // fprintf(f_out, "6\n");
-            // coms[n_com++] = 6;
-            n_com++;
-        }
-        else if (strcmp(curr, "jmp") == 0) {
-            // value = get_num_of_label(str_value, names_labels);
-            // fprintf(f_out, "7\n %d", value);
-            // coms[n_com++] = 7;
-            // coms[n_com++] = value;
-            n_com += 2;
-        }
-        else if (strcmp(curr, "ja") == 0) {
-            // value = get_num_of_label(str_value, names_labels);
-            // fprintf(f_out, "8\n %d", value);
-            // coms[n_com++] = 8;
-            // coms[n_com++] = value;
-            n_com += 2;
-        }
-        else if (strcmp(curr, "jae") == 0) {
-            // value = get_num_of_label(str_value, names_labels);
-            // fprintf(f_out, "9\n %d", value);
-            // coms[n_com++] = 9;
-            // coms[n_com++] = value;
-            n_com += 2;
-        }
-        else if (strcmp(curr, "jb") == 0) {
-            // value = get_num_of_label(str_value, names_labels);
-            // fprintf(f_out, "10\n %d", value);
-            // coms[n_com++] = 10;
-            // coms[n_com++] = value;
-            n_com += 2;
-        }
-        else if (strcmp(curr, "jbe") == 0) {
-            // value = get_num_of_label(str_value, names_labels);
-            // fprintf(f_out, "11\n %d", value);
-            // coms[n_com++] = 11;
-            // coms[n_com++] = value;
-            n_com += 2;
-        }
-        else if (strcmp(curr, "je") == 0) {
-            // value = get_num_of_label(str_value, names_labels);
-            // fprintf(f_out, "12\n %d", value);
-            // coms[n_com++] = 12;
-            // coms[n_com++] = value;
-            n_com += 2;
-        }
-        else if (strcmp(curr, "jne") == 0) {
-            // fprintf(f_out, "13\n %d", value);
-            // coms[n_com++] = 13;
-            // coms[n_com++] = value;
-            n_com += 2;
-        }
-        else if (strcmp(curr, "call") == 0) {
-            n_com += 2;
-        }
-        else if (strcmp(curr, "ret") == 0) {
-            n_com += 1;
-        }
-        else if (strcmp(curr, "hlt") == 0) {
-            // fprintf(f_out, "0\n");
-            // coms[n_com++] = 0;
-            n_com++;
-        }
-        
+
         // Переходим на следующую строку
         if (pos < m && buffer[pos] == '\n')
             ++pos;
@@ -342,141 +277,134 @@ void assembler(const char* file_in, const char* file_out, const char* file_bin, 
 
         char* comment_start = strchr(curr, ';');
         if(comment_start != NULL) {
-            *comment_start = '\0';
+            *comment_start = '\0'; // отсекаем комментарии
         }
-
-        // После команды идёт число:
-        // превращаем, например,
-        // "push 123"
-        // в команду "push" и число 123
 
         char* space = strchr(curr, ' ');
         char* str_value = NULL;
         if (space != NULL) {
-            *space = '\0';
+            *space = '\0'; // разбиваем строку по пробелу
             str_value = space + 1;
         }
 
+        // M R K -- левые три байта команд push и pop, M - memory, R - register, K - const
+        
         int cmd = 0;
 
-        /* // Обработали все метки в первом проходе
-        if(j > 0 && curr[j - 1] == ':') { // встретило метку
-            // char* p = curr + 1;
-            curr[j - 1] = '\0';
+        uint32_t num = get_num_comm(curr);
 
-            ON_DBG(("We met label, names_labels pointer is %p, label is %d \n", &names_labels, label);)
-            
-            strcpy(names_labels[label], curr); // обработка текстовых меток
-            
-            ON_DBG(("It is copied name of label: <%s>\n", names_labels[label]);)
-            // int index = atoi(p);
-            spu -> labels[label++] = n_com;
-        }
-        */
-        // M R K -- левые три байта команд push и pop, M - memory, R - register, K - const
-        if (strcmp(curr, "push") == 0) {
-            if(*str_value - '0' >= 0 && *str_value - '0' <= 9) {
-                cmd = 0x21; // enum
-                value = atoi(str_value);
-            } else {
-                cmd = 0x41;
-                value = *str_value - 'a' + 1;
-            } 
-            fprintf(f_out, "%d %d\n", cmd, value);
-            coms[n_com++] = cmd;
-            coms[n_com++] = value;
-        }
-        else if (strcmp(curr, "pop") == 0) {
-            if(space == NULL) {
-                cmd = 0xE;
-                fprintf(f_out, "%d\n", cmd);
-                coms[n_com++] = cmd;
-            } else {
-                cmd = 0x4E;
-                value = *str_value - 'a' + 1;
-
+        if(strchr(curr, ':') != NULL || *curr == '\0') num = 67; // код команды для меток, обработанных ранее, и пустых строк (уникален т.к. нет команды "d")
+        
+        switch (num) {
+            case 67:
+                break;
+            case pushk:
+                if(*str_value - '0' >= 0 && *str_value - '0' <= 9) {
+                    cmd = 0x21; // enum
+                    value = atoi(str_value);
+                } else {
+                    cmd = 0x41;
+                    value = *str_value - 'a' + 1;
+                } 
                 fprintf(f_out, "%d %d\n", cmd, value);
                 coms[n_com++] = cmd;
                 coms[n_com++] = value;
-            }
+                break;
+            
+            case popk:
+                if(space == NULL) {
+                    cmd = 0xE;
+                    fprintf(f_out, "%d\n", cmd);
+                    coms[n_com++] = cmd;
+                } else {
+                    cmd = 0x4E;
+                    value = *str_value - 'a' + 1;
+
+                    fprintf(f_out, "%d %d\n", cmd, value);
+                    coms[n_com++] = cmd;
+                    coms[n_com++] = value;
+                }
+                break;
+            case addk:
+                fprintf(f_out, "2\n");
+                coms[n_com++] = add;
+                break;
+            case subk:
+                fprintf(f_out, "3\n");
+                coms[n_com++] = sub;
+                break;
+            case mulk:
+                fprintf(f_out, "4\n");
+                coms[n_com++] = mul;
+                break;
+            case divik:
+                fprintf(f_out, "5\n");
+                coms[n_com++] = divi;
+                break;
+            case outk:
+                fprintf(f_out, "6\n");
+                coms[n_com++] = out;
+                break;
+            case jmpk:
+                value = get_num_of_label(str_value, names_labels);
+                fprintf(f_out, "7\n %d", value);
+                coms[n_com++] = jmp;
+                coms[n_com++] = value;
+                break;
+            case jak:
+                value = get_num_of_label(str_value, names_labels);
+                fprintf(f_out, "8\n %d", value);
+                coms[n_com++] = ja;
+                coms[n_com++] = value;
+                break;
+            case jaek:
+                value = get_num_of_label(str_value, names_labels);
+                fprintf(f_out, "9\n %d", value);
+                coms[n_com++] = jae;
+                coms[n_com++] = value;
+                break;
+            case jbk:
+                value = get_num_of_label(str_value, names_labels);
+                fprintf(f_out, "10\n %d", value);
+                coms[n_com++] = jb;
+                coms[n_com++] = value;
+                break;
+            case jbek:
+                value = get_num_of_label(str_value, names_labels);
+                fprintf(f_out, "11\n %d", value);
+                coms[n_com++] = jbe;
+                coms[n_com++] = value;
+                break;
+            case jek:
+                value = get_num_of_label(str_value, names_labels);
+                fprintf(f_out, "12\n %d", value);
+                coms[n_com++] = je;
+                coms[n_com++] = value;
+                break;
+            case jnek:
+                value = get_num_of_label(str_value, names_labels);
+                fprintf(f_out, "13\n %d", value);
+                coms[n_com++] = jne;
+                coms[n_com++] = value;
+                break;
+            case callk:
+                value = get_num_of_label(str_value, names_labels);
+                fprintf(f_out, "15\n %d", value);
+                coms[n_com++] = call;
+                coms[n_com++] = value;
+                break;
+            case retk:
+                fprintf(f_out, "16\n");
+                coms[n_com++] = ret;
+                break;
+            case hltk:
+                fprintf(f_out, "0\n");
+                coms[n_com++] = hlt;
+                break;
+            default:
+                printf("Error! Undefined command <%s> in second cycle of assembling\n", curr);
+                break;
         }
-        else if (strcmp(curr, "add") == 0) {
-            fprintf(f_out, "2\n");
-            coms[n_com++] = add;
-        }
-        else if (strcmp(curr, "sub") == 0) {
-            fprintf(f_out, "3\n");
-            coms[n_com++] = sub;
-        }
-        else if (strcmp(curr, "mul") == 0) {
-            fprintf(f_out, "4\n");
-            coms[n_com++] = mul;
-        }
-        else if (strcmp(curr, "divi") == 0) {
-            fprintf(f_out, "5\n");
-            coms[n_com++] = divi;
-        }
-        else if (strcmp(curr, "out") == 0) {
-            fprintf(f_out, "6\n");
-            coms[n_com++] = out;
-        }
-        else if (strcmp(curr, "jmp") == 0) {
-            value = get_num_of_label(str_value, names_labels);
-            fprintf(f_out, "7\n %d", value);
-            coms[n_com++] = jmp;
-            coms[n_com++] = value;
-        }
-        else if (strcmp(curr, "ja") == 0) {
-            value = get_num_of_label(str_value, names_labels);
-            fprintf(f_out, "8\n %d", value);
-            coms[n_com++] = ja;
-            coms[n_com++] = value;
-        }
-        else if (strcmp(curr, "jae") == 0) {
-            value = get_num_of_label(str_value, names_labels);
-            fprintf(f_out, "9\n %d", value);
-            coms[n_com++] = jae;
-            coms[n_com++] = value;
-        }
-        else if (strcmp(curr, "jb") == 0) {
-            value = get_num_of_label(str_value, names_labels);
-            fprintf(f_out, "10\n %d", value);
-            coms[n_com++] = jb;
-            coms[n_com++] = value;
-        }
-        else if (strcmp(curr, "jbe") == 0) {
-            value = get_num_of_label(str_value, names_labels);
-            fprintf(f_out, "11\n %d", value);
-            coms[n_com++] = jbe;
-            coms[n_com++] = value;
-        }
-        else if (strcmp(curr, "je") == 0) {
-            value = get_num_of_label(str_value, names_labels);
-            fprintf(f_out, "12\n %d", value);
-            coms[n_com++] = je;
-            coms[n_com++] = value;
-        }
-        else if (strcmp(curr, "jne") == 0) {
-            value = get_num_of_label(str_value, names_labels);
-            fprintf(f_out, "13\n %d", value);
-            coms[n_com++] = jne;
-            coms[n_com++] = value;
-        }
-        else if (strcmp(curr, "call") == 0) {
-            value = get_num_of_label(str_value, names_labels);
-            fprintf(f_out, "15\n %d", value);
-            coms[n_com++] = call;
-            coms[n_com++] = value;
-        }
-        else if (strcmp(curr, "ret") == 0) {
-            fprintf(f_out, "16\n");
-            coms[n_com++] = ret;
-        }
-        else if (strcmp(curr, "hlt") == 0) {
-            fprintf(f_out, "0\n");
-            coms[n_com++] = hlt;
-        }
-        
         // Переходим на следующую строку
         if (pos < m && buffer[pos] == '\n')
             ++pos;
@@ -521,7 +449,7 @@ void disassembler(const char* file_in, const char* file_out) {
 int is_equal_files(const char* file1, const char* file2) {
     return 1; // TMP, функция для проверки результата дизассемблера
 }
-// , int n, stack_t* stk, int* labels
+
 void VM(const char* file_bin, struct SPU* spu) {
 
     ON_DBG(printf("lines in input bytecode: %d\n", spu -> n_coms);)
@@ -668,6 +596,13 @@ int get_num_of_label(char *str_value, char** names_labels) {
     return -1;
 }
 
+uint32_t get_num_comm(char* curr) { // сопоставляет 4 буквенному слову число (уникальное)
+    uint32_t res = 0;
+    for(size_t i = 0; i < 4; ++i) { // 4 = кол-во байт в uint32_t
+        res += (uint8_t)curr[i] << (i*8);
+    }
+    return res;
+}
 
 ssize_t do_input(char** buffer, const char* path) {
 
