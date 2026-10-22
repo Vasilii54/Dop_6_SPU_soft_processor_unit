@@ -9,9 +9,15 @@ factorial:
 pop ax
 push ax; потом доделаю
 push 1
-jb end
+je end
+push ax
+push ax
+push 1
 sub
+call factorial
+mul
+ret
 
 end:
-push 1
+
 ret

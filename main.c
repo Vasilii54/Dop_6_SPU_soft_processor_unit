@@ -23,7 +23,6 @@
 typedef int MY_TYPE;
 #define MX 30
 #define N_COMMANDS 200
-// #define sizearr(x) sizeof(x)/sizeof(x[0])
 
 #include "./stack/stack.c"
 
@@ -35,6 +34,25 @@ ssize_t do_input(char** buffer, const char* path);
 ssize_t get_file_size(const char *path);
 void VM(const char* f_bin, struct SPU* spu);
 int get_num_of_label(char *str_value, char** names_labels);
+
+enum commands {
+    hlt = 0,
+    add = 2,
+    sub,
+    mul,
+    divi,
+    out,
+    jmp,
+    ja,
+    jae,
+    jb,
+    jbe,
+    je,
+    jne,
+    call = 15,
+    ret
+    // продолжи потом, но убери отсюда push и pop
+};
 
 struct SPU {
     int n_coms;
@@ -60,6 +78,7 @@ int main(int argc, char* argv[]) {
     // const char input_file[] = "./asm codes/squares.asm";
     // const char input_file[] = "./asm codes/jump_father.asm";
     const char input_file[] = "./asm codes/squares_with_functions.asm";
+    // const char input_file[] = "./asm codes/factorial.asm";
     const char debug_file[] = "./bytecode/bytecode.txt";
     const char code_file[]  = "./bytecode/code.bin";
     
@@ -383,79 +402,79 @@ void assembler(const char* file_in, const char* file_out, const char* file_bin, 
         }
         else if (strcmp(curr, "add") == 0) {
             fprintf(f_out, "2\n");
-            coms[n_com++] = 2;
+            coms[n_com++] = add;
         }
         else if (strcmp(curr, "sub") == 0) {
             fprintf(f_out, "3\n");
-            coms[n_com++] = 3;
+            coms[n_com++] = sub;
         }
         else if (strcmp(curr, "mul") == 0) {
             fprintf(f_out, "4\n");
-            coms[n_com++] = 4;
+            coms[n_com++] = mul;
         }
-        else if (strcmp(curr, "div") == 0) {
+        else if (strcmp(curr, "divi") == 0) {
             fprintf(f_out, "5\n");
-            coms[n_com++] = 5;
+            coms[n_com++] = divi;
         }
         else if (strcmp(curr, "out") == 0) {
             fprintf(f_out, "6\n");
-            coms[n_com++] = 6;
+            coms[n_com++] = out;
         }
         else if (strcmp(curr, "jmp") == 0) {
             value = get_num_of_label(str_value, names_labels);
             fprintf(f_out, "7\n %d", value);
-            coms[n_com++] = 7;
+            coms[n_com++] = jmp;
             coms[n_com++] = value;
         }
         else if (strcmp(curr, "ja") == 0) {
             value = get_num_of_label(str_value, names_labels);
             fprintf(f_out, "8\n %d", value);
-            coms[n_com++] = 8;
+            coms[n_com++] = ja;
             coms[n_com++] = value;
         }
         else if (strcmp(curr, "jae") == 0) {
             value = get_num_of_label(str_value, names_labels);
             fprintf(f_out, "9\n %d", value);
-            coms[n_com++] = 9;
+            coms[n_com++] = jae;
             coms[n_com++] = value;
         }
         else if (strcmp(curr, "jb") == 0) {
             value = get_num_of_label(str_value, names_labels);
             fprintf(f_out, "10\n %d", value);
-            coms[n_com++] = 10;
+            coms[n_com++] = jb;
             coms[n_com++] = value;
         }
         else if (strcmp(curr, "jbe") == 0) {
             value = get_num_of_label(str_value, names_labels);
             fprintf(f_out, "11\n %d", value);
-            coms[n_com++] = 11;
+            coms[n_com++] = jbe;
             coms[n_com++] = value;
         }
         else if (strcmp(curr, "je") == 0) {
             value = get_num_of_label(str_value, names_labels);
             fprintf(f_out, "12\n %d", value);
-            coms[n_com++] = 12;
+            coms[n_com++] = je;
             coms[n_com++] = value;
         }
         else if (strcmp(curr, "jne") == 0) {
             value = get_num_of_label(str_value, names_labels);
             fprintf(f_out, "13\n %d", value);
-            coms[n_com++] = 13;
+            coms[n_com++] = jne;
             coms[n_com++] = value;
         }
         else if (strcmp(curr, "call") == 0) {
             value = get_num_of_label(str_value, names_labels);
             fprintf(f_out, "15\n %d", value);
-            coms[n_com++] = 15;
+            coms[n_com++] = call;
             coms[n_com++] = value;
         }
         else if (strcmp(curr, "ret") == 0) {
             fprintf(f_out, "16\n");
-            coms[n_com++] = 16;
+            coms[n_com++] = ret;
         }
         else if (strcmp(curr, "hlt") == 0) {
             fprintf(f_out, "0\n");
-            coms[n_com++] = 0;
+            coms[n_com++] = hlt;
         }
         
         // Переходим на следующую строку
@@ -558,82 +577,81 @@ void VM(const char* file_bin, struct SPU* spu) {
                 (spu -> regs)[value] = Pop(&(spu -> stk), &(spu -> err));
             } // добавить pop в память
         }
-        else if (comm == 2) {
+        else if (comm == add) {
             MY_TYPE a = Pop(&(spu -> stk), &(spu -> err));
             MY_TYPE b = Pop(&(spu -> stk), &(spu -> err));
             Push(&(spu -> stk), a + b, &(spu -> err));
         }
-        else if (comm == 3) {// из более глубокого вычитаем менее глубокое
+        else if (comm == sub) {// из более глубокого вычитаем менее глубокое
             MY_TYPE a = Pop(&(spu -> stk), &(spu -> err));
             MY_TYPE b = Pop(&(spu -> stk), &(spu -> err));
             Push(&(spu -> stk), b - a, &(spu -> err));
         }
-        else if (comm == 4) {
+        else if (comm == mul) {
             MY_TYPE a = Pop(&(spu -> stk), &(spu -> err));
             MY_TYPE b = Pop(&(spu -> stk), &(spu -> err));
             Push(&(spu -> stk), a * b, &(spu -> err));
         }
-        else if (comm == 5) {
+        else if (comm == divi) {
             MY_TYPE a = Pop(&(spu -> stk), &(spu -> err));
             MY_TYPE b = Pop(&(spu -> stk), &(spu -> err));
             Push(&(spu -> stk), b / a, &(spu -> err));
         }
-        else if (comm == 6) {
+        else if (comm == out) {
             printf("%d\n", Top(&(spu -> stk), &(spu -> err)));
         }
-        else if (comm == 7) {
+        else if (comm == jmp) {
             ip = spu -> labels[value];
         }
-        else if (comm == 8) {
+        else if (comm == ja) {
             MY_TYPE a = Pop(&(spu -> stk), &(spu -> err));
             MY_TYPE b = Pop(&(spu -> stk), &(spu -> err));
             if(a > b) {
                 ip = spu -> labels[value];
             }
         }
-        else if (comm == 9) {
+        else if (comm == jae) {
             MY_TYPE a = Pop(&(spu -> stk), &(spu -> err));
             MY_TYPE b = Pop(&(spu -> stk), &(spu -> err));
             if(a >= b) {
                 ip = spu -> labels[value];
             }
         }
-        else if (comm == 10) {
+        else if (comm == jb) {
             MY_TYPE a = Pop(&(spu -> stk), &(spu -> err));
             MY_TYPE b = Pop(&(spu -> stk), &(spu -> err));
             if(a < b) {
                 ip = spu -> labels[value];
             }
         }
-        else if (comm == 11) {
+        else if (comm == jbe) {
             MY_TYPE a = Pop(&(spu -> stk), &(spu -> err));
             MY_TYPE b = Pop(&(spu -> stk), &(spu -> err));
             if(a <= b) {
                 ip = spu -> labels[value];
             }
         }
-        else if (comm == 12) {
+        else if (comm == je) {
             MY_TYPE a = Pop(&(spu -> stk), &(spu -> err));
             MY_TYPE b = Pop(&(spu -> stk), &(spu -> err));
             if(a == b) {
                 ip = spu -> labels[value];
             }
         }
-        else if (comm == 13) {
+        else if (comm == jne) {
             MY_TYPE a = Pop(&(spu -> stk), &(spu -> err));
             MY_TYPE b = Pop(&(spu -> stk), &(spu -> err));
             if(a != b) {
                 ip = spu -> labels[value];
             }
         }
-        else if (comm == 15) {
-            ON_DBG(printf("I am in 14 command!!!!!!!!!!!!\n");)
+        else if (comm == call) {
             Push(&(spu -> stk_calls), ip + 1, &(spu -> err)); // + 1 чтобы вернуться не на call а на следующее за ним
             ON_DBG(printf("Top of stk_calls is: %d\nPrevious ip is %d", Top(&(spu -> stk_calls), &(spu -> err)), ip);)
             ip = spu -> labels[value];
             ON_DBG(printf("Now ip is %d\n", ip);)
         }
-        else if (comm == 16) {
+        else if (comm == ret) {
             ip = Pop(&(spu -> stk_calls), &(spu -> err));
         }
     }

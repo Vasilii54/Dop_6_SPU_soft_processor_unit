@@ -13,6 +13,6 @@ add
 out
 push 11
 out
-div
+divi
 out
 hlt

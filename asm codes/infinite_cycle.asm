@@ -5,7 +5,7 @@ add
 push 8
 push 3
 sub
-div
+divi
 out
 jmp 1
 hlt
