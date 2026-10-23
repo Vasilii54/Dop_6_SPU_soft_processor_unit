@@ -1,4 +1,5 @@
-push 6; факториал равен 720
+push 1; необходимо иметь единицу в стеке до числа
+push 12; считает факториал до 12
 
 call factorial
 
@@ -7,17 +8,15 @@ hlt
 
 factorial:
 pop ax
-push ax; потом доделаю
-push 1
-je end
 push ax
+push ax
+push 2
+je end
+
 push ax
 push 1
 sub
 call factorial
-mul
-ret
-
 end:
-
+mul
 ret

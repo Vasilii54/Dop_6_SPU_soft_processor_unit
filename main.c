@@ -67,7 +67,7 @@ enum commands_keys {
     jaek = 6644074,
     jbk = 1778410090,
     jbek = 6644330,
-    jek = 1778410858,
+    jek = 1694524778, // пришлось менять - проверь и остальные коды
     jnek = 6647402,
     callk = 1819042147,
     retk = 7628146,
@@ -97,8 +97,9 @@ int main(int argc, char* argv[]) {
     // const char input_file[] = "./asm codes/trivial.asm";
     // const char input_file[] = "./asm codes/squares.asm";
     // const char input_file[] = "./asm codes/jump_father.asm";
-    const char input_file[] = "./asm codes/squares_with_functions.asm";
-    // const char input_file[] = "./asm codes/factorial.asm";
+    // const char input_file[] = "./asm codes/squares_with_functions.asm";
+    const char input_file[] = "./asm codes/factorial.asm";
+    // const char input_file[] = "./asm codes/qvadratka.asm";
     const char debug_file[] = "./bytecode/bytecode.txt";
     const char code_file[]  = "./bytecode/code.bin";
     
@@ -226,7 +227,7 @@ void assembler(const char* file_in, const char* file_out, const char* file_bin, 
                     if(space == NULL) n_com++;
                     else n_com += 2;
                     break;
-                case pushk: n_com += 2; break;
+                case pushk: n_com += 2; break; // можно сделать массив с ключами и итерироваться по нему вместо switch
                 case addk:  n_com += 1; break;
                 case subk:  n_com += 1; break;
                 case mulk:  n_com += 1; break;
@@ -243,7 +244,7 @@ void assembler(const char* file_in, const char* file_out, const char* file_bin, 
                 case retk:  n_com += 1; break;
                 case hltk:  n_com += 1; break;
             
-                default: printf("Error! Undefined command is assembler: <%s>\n", curr);
+                default: printf("Error! Undefined command is assembler: <%s>\nIts key is: %d\n", curr, get_num_comm(curr));
             }
         }
 
@@ -287,7 +288,7 @@ void assembler(const char* file_in, const char* file_out, const char* file_bin, 
             str_value = space + 1;
         }
 
-        // M R K -- левые три байта команд push и pop, M - memory, R - register, K - const
+        // M R K -- левые три бита команд push и pop, M - memory, R - register, K - const
         
         int cmd = 0;
 
@@ -299,8 +300,14 @@ void assembler(const char* file_in, const char* file_out, const char* file_bin, 
             case 67:
                 break;
             case pushk:
+                // int is_neg = 1;
+                if(*str_value == '-') {
+                    // is_neg = -1;
+                    str_value += 1;
+                }
                 if(*str_value - '0' >= 0 && *str_value - '0' <= 9) {
                     cmd = 0x21; // enum
+                    // value = is_neg * atoi(str_value);
                     value = atoi(str_value);
                 } else {
                     cmd = 0x41;
@@ -402,7 +409,7 @@ void assembler(const char* file_in, const char* file_out, const char* file_bin, 
                 coms[n_com++] = hlt;
                 break;
             default:
-                printf("Error! Undefined command <%s> in second cycle of assembling\n", curr);
+                printf("Error! Undefined command <%s> in second cycle of assembling\nIts key is: %d\n", curr, get_num_comm(curr));
                 break;
         }
         // Переходим на следующую строку
@@ -491,6 +498,9 @@ void VM(const char* file_bin, struct SPU* spu) {
         if (comm == 0) {
             return;
         } // к одному виду
+
+        // M R K -- левые три бита команд push и pop, M - memory, R - register, K - const
+        // тоже каким-то обрзаом в цилл
         else if (comm == 33 || comm == 65 || comm == 129) { // Push с разными типами аргументов
             if(comm == 33) {
                 Push(&(spu -> stk), value, &(spu -> err));

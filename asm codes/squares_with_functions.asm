@@ -4,7 +4,7 @@ call sqr
 out
 push 11
 out
-hlt
+hlt; комментарий
 
 sqr:
 pop ax
