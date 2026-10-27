@@ -7,7 +7,7 @@
 // #define NDEBUG // ИЛИ ИСПОЛЬЗОВАТЬ ФЛАГ -D NDEBUG чтобы отключить asserts
 #include <assert.h>
 
-typedef int MY_TYPE;
+// typedef int MY_TYPE;
 
 #define POISON (MY_TYPE)3802
 #define MXLN 300

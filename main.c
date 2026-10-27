@@ -10,6 +10,7 @@
 #include <sys/types.h>
 #include <string.h>
 #include <stdarg.h>
+#include <math.h>
 
 // #define DEBUG // РАССКОММЕНТИТЬ ДЛЯ РЕЖИМА ДЕБАГА
 // ИЛИ ИСПОЛЬЗОВАТЬ ФЛАГ -D DEBUG
@@ -51,12 +52,15 @@ enum commands {
     je,
     jne,
     call = 15,
-    ret
+    ret,
+    in,
+    sqrtop
 };
 
 enum commands_keys {
     popk = 7368560,
     pushk = 1752397168,
+    hltk = 7629928,
     addk = 6579297,
     subk = 6452595,
     mulk = 7107949,
@@ -71,7 +75,8 @@ enum commands_keys {
     jnek = 6647402,
     callk = 1819042147,
     retk = 7628146,
-    hltk = 7629928
+    ink = 28265,
+    sqrtk = 1953657203
 };
 
 struct SPU {
@@ -83,22 +88,20 @@ struct SPU {
     int regs[5];
 };
 
-// TODO: STRUCT SPU
+// DONE: STRUCT SPU
 // регистры, код для вывода квадратов от 1 до 10, функции, рекурсию, бинарный формат
 // комментарии после ;
-// TODO: функции, рекурсия
-// TODO: двупроходное ассемблирование для прыжков вперёд
-// в конце добавить команду in
+// функции, рекурсия
+// двупроходное ассемблирование для прыжков вперёд
 
-// TODO: в чём дело с функциями??
+// TODO: в конце добавить команду in
+// можно разбить всё на разные файлы, сделать четвёртый с enum и include библиотек
 
-// TODO: можно разбить всё на разные файлы, сделать четвёртый с enum и include библиотек
 int main(int argc, char* argv[]) {
-    // const char input_file[] = "./asm codes/trivial.asm";
-    // const char input_file[] = "./asm codes/squares.asm";
-    // const char input_file[] = "./asm codes/jump_father.asm";
-    // const char input_file[] = "./asm codes/squares_with_functions.asm";
-    const char input_file[] = "./asm codes/factorial.asm";
+    const char input_file[] = "./asm codes/arithmetic.asm";
+
+    // const char input_file[] = "./asm codes/factorial.asm";
+    // const char input_file[] = "./asm codes/test_neg.asm";
     // const char input_file[] = "./asm codes/qvadratka.asm";
     const char debug_file[] = "./bytecode/bytecode.txt";
     const char code_file[]  = "./bytecode/code.bin";
@@ -146,14 +149,14 @@ void assembler(const char* file_in, const char* file_out, const char* file_bin, 
             ++lines;
     }
 
-    int* coms = (int*)calloc(lines * 2, sizeof(int)); // умножение на два т.к. в каждой строке не более двух чисел
+    MY_TYPE* coms = (MY_TYPE*)calloc(lines * 2, sizeof(MY_TYPE)); // умножение на два т.к. в каждой строке не более двух чисел
     size_t n_com = 0;
 
     assert(coms != NULL);
-
-    // printf("coms pointer in assembler func %p\n", coms);
-    // printf("coms in assembler func %p\n", *coms);
-
+    ON_DBG(
+        printf("coms pointer in assembler func %p\n", coms);
+        printf("coms in assembler func %p\n", *coms);
+    )
     ON_DBG(printf("lines in input: %d\n", lines);)
 
     FILE* f_out = fopen(file_out, "w");
@@ -167,6 +170,12 @@ void assembler(const char* file_in, const char* file_out, const char* file_bin, 
     }
     assert(names_labels != NULL);
     
+    int commands_keys[MX] = {7368560, 1752397168, 7629928, 6579297,
+    6452595, 7107949, 1769367908, 7632239, 7368042, 1778409834, 
+    6644074, 1778410090, 1694524778, 6647402, 1819042147, 7628146,
+    28265, 1953657203
+    };
+
     for(int i = 0; i < lines; ++i) { // первый проход - инициализируем метки
         char curr[MX] = {};
         int value = 0;
@@ -202,7 +211,7 @@ void assembler(const char* file_in, const char* file_out, const char* file_bin, 
             str_value = space + 1;
         }
 
-        int cmd = 0;
+        MY_TYPE cmd = 0;
 
         char* label_label = strchr(curr, ':');
         if(label_label != NULL) { // встретило метку
@@ -243,7 +252,9 @@ void assembler(const char* file_in, const char* file_out, const char* file_bin, 
                 case callk: n_com += 2; break;
                 case retk:  n_com += 1; break;
                 case hltk:  n_com += 1; break;
-            
+                case ink:   n_com += 1; break;
+                case sqrtk: n_com += 1; break;
+
                 default: printf("Error! Undefined command is assembler: <%s>\nIts key is: %d\n", curr, get_num_comm(curr));
             }
         }
@@ -259,7 +270,7 @@ void assembler(const char* file_in, const char* file_out, const char* file_bin, 
     n_com = 0;
     for (int i = 0; i < lines; ++i) { // второй проход - основной
         char curr[MX] = {};
-        int value = 0;
+        MY_TYPE value = 0;
 
         int j = 0;
 
@@ -290,7 +301,7 @@ void assembler(const char* file_in, const char* file_out, const char* file_bin, 
 
         // M R K -- левые три бита команд push и pop, M - memory, R - register, K - const
         
-        int cmd = 0;
+        MY_TYPE cmd = 0;
 
         uint32_t num = get_num_comm(curr);
 
@@ -300,15 +311,12 @@ void assembler(const char* file_in, const char* file_out, const char* file_bin, 
             case 67:
                 break;
             case pushk:
-                // int is_neg = 1;
-                if(*str_value == '-') {
-                    // is_neg = -1;
-                    str_value += 1;
-                }
-                if(*str_value - '0' >= 0 && *str_value - '0' <= 9) {
+                if((*str_value == '-') || (*str_value - '0' >= 0 && *str_value - '0' <= 9)) {
                     cmd = 0x21; // enum
-                    // value = is_neg * atoi(str_value);
-                    value = atoi(str_value);
+                    value = atoi(str_value); // atof / atoi
+                    ON_DBG( if(*str_value == '-') {
+                        printf("Current value must be negative: %d\n", value);
+                    } )
                 } else {
                     cmd = 0x41;
                     value = *str_value - 'a' + 1;
@@ -404,10 +412,19 @@ void assembler(const char* file_in, const char* file_out, const char* file_bin, 
                 fprintf(f_out, "16\n");
                 coms[n_com++] = ret;
                 break;
+            case ink:
+                fprintf(f_out, "17\n");
+                coms[n_com++] = in;
+                break;
+            case sqrtk:
+                fprintf(f_out, "18\n");
+                coms[n_com++] = sqrtop;
+                break;
             case hltk:
                 fprintf(f_out, "0\n");
                 coms[n_com++] = hlt;
                 break;
+            
             default:
                 printf("Error! Undefined command <%s> in second cycle of assembling\nIts key is: %d\n", curr, get_num_comm(curr));
                 break;
@@ -426,7 +443,7 @@ void assembler(const char* file_in, const char* file_out, const char* file_bin, 
         printf("printing coms in assembler func\n");
         assert(coms != NULL);
         for(int i = 0; i < n_com; ++i) {
-            printf("%d ", coms[i]);
+            printf("%d ", coms[i]); // %d / %f
         } putchar('\n');
 
         printf("It is names of labels array:\n");
@@ -440,7 +457,7 @@ void assembler(const char* file_in, const char* file_out, const char* file_bin, 
     FILE* f_bin = fopen(file_bin, "wb");
     assert(f_bin != NULL);
 
-    fwrite(coms, sizeof(int), n_com, f_bin);
+    fwrite(coms, sizeof(MY_TYPE), n_com, f_bin);
 
     fclose(f_out);
     fclose(f_bin);
@@ -591,6 +608,14 @@ void VM(const char* file_bin, struct SPU* spu) {
         }
         else if (comm == ret) {
             ip = Pop(&(spu -> stk_calls), &(spu -> err));
+        }
+        else if (comm == in) {
+            int tmp = 0;
+            scanf(" %d", &tmp);
+            Push(&(spu -> stk), tmp, &(spu -> err));
+        }
+        else if (comm == sqrtop) {
+            continue;
         }
     }
 

@@ -3,7 +3,7 @@ push 20
 mul
 out
 push 10
-div
+divi
 out
 push 5
 push 7

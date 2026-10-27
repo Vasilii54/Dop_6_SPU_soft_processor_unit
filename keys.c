@@ -33,6 +33,7 @@ int main() {
     printf("%u\n", get_num_comm_const("call"));
     printf("%u\n", get_num_comm_const("ret"));
     printf("%u\n", get_num_comm_const("hlt"));
+    printf("%u\n", get_num_comm_const("in"));
 
     printf("\nPop key is: %u\n", get_num_comm_const("pop"));
     return 0;
