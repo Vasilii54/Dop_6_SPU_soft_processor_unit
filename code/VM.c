@@ -1,5 +1,6 @@
 void VM(const char *bin, struct SPU *spu) {
     FILE *f = fopen(bin, "rb");
+    assert(f);
     int *coms = (int*)calloc(spu->n_coms, sizeof(int));
     fread(coms, sizeof(int), spu->n_coms, f);
     fclose(f);

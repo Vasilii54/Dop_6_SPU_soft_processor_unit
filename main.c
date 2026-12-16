@@ -18,23 +18,48 @@
 
 // TODO: continue debug, then do refactoring
 // КАК ДОБАВИТЬ: Добавить строку в COMMANDS[] в commands.c, добавить case в VM.
-int main(int argc, char* argv[]) {
-    // const char input_file[] = "./asm codes/arithmetic.asm";
 
-    const char input_file[] = "./asm codes/factorial.asm";
-    // const char input_file[] = "./asm codes/test_neg.asm";
-    // const char input_file[] = "./asm codes/qvadratka.asm";
-    const char debug_file[] = "./bytecode/bytecode.txt";
-    const char code_file[]  = "./bytecode/code.bin";
+/* 
+Как скомпилировать: g++ -o processor.exe main.c -lm
+Как запустить:
+./processor.exe path/to/program.asm
+# или с явными выходными путями:
+./processor.exe path/to/program.asm path/to/debug.txt path/to/code.bin
+например: ./processor.exe ./asm_codes/factorial.asm (итак, файл .asm можно брать откуда угодно)
+*/
+int main(int argc, char* argv[]) {
+    if (argc < 2) {
+        printf("Usage: %s <input.asm> [debug.txt] [output.bin]\n", argv[0]);
+        printf("  Default outputs: ./bytecode/bytecode.txt, ./bytecode/code.bin\n");
+        return 1;
+    }
+
+    const char *input_file = argv[1];
+    static char dbg_buf[1024], bin_buf[1024];
+    const char *debug_file;
+    const char *code_file;
+
+    if (argc > 2) { // запишем бинарники рядом с .asm файлом
+        debug_file = argv[2];
+    } else {
+        char dir[1024];
+        dir_of(input_file, dir, sizeof(dir));
+        snprintf(dbg_buf, sizeof(dbg_buf), "%s/bytecode.txt", dir);
+        debug_file = dbg_buf;
+    }
+    if (argc > 3) {
+        code_file = argv[3];
+    } else {
+        char dir[1024];
+        dir_of(input_file, dir, sizeof(dir));
+        snprintf(bin_buf, sizeof(bin_buf), "%s/code.bin", dir);
+        code_file = bin_buf;
+    }
     
     struct SPU spu = {};
     init_spu(&spu);
 
     assembler(input_file, debug_file, code_file, &spu); // передаётся указатель на spu чтобы записывать метки
-
-    // disassembler("code.txt", "copy.asm"); // TODO: MAKE LATER
-    // if(!is_equal_files("copy.asm", "code.asm"))
-    //    printf("My disassemble dont works!!!\n");
 
     ON_DBG (
         printf("This is labels array: ");
@@ -43,8 +68,9 @@ int main(int argc, char* argv[]) {
         } putchar('\n');
     )
 
-
     VM(code_file, &spu);
 
+    stk_destroy(&spu.stk);
+    stk_destroy(&spu.stk_calls);
     return 0;
 }

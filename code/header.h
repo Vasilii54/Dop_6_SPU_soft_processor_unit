@@ -40,6 +40,7 @@ ssize_t get_file_size(const char *path);
 void VM(const char* f_bin, struct SPU* spu);
 int get_num_of_label(char *str_value, char** names_labels);
 uint32_t get_num_comm(char* curr);
+static void dir_of(const char *path, char *out, size_t outsz); // для записи бинарников
 
 struct SPU {
     int n_coms;

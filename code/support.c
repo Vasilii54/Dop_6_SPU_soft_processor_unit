@@ -1,4 +1,13 @@
-
+static void dir_of(const char *path, char *out, size_t outsz) {
+    const char *s1 = strrchr(path, '/');
+    const char *s2 = strrchr(path, '\\');
+    const char *slash = (s1 > s2) ? s1 : s2;
+    if (!slash) { snprintf(out, outsz, "."); return; }
+    size_t n = (size_t)(slash - path);
+    if (n >= outsz) n = outsz - 1;
+    memcpy(out, path, n);
+    out[n] = '\0';
+}
 
 int get_num_of_label(char *str_value, char** names_labels) {
     for(int i = 0; i < MX; ++i) {
@@ -25,9 +34,12 @@ ssize_t do_input(char** buffer, const char* path) {
     *buffer = (char*)calloc(size+1, sizeof(char));
     assert(buffer != NULL);
 
-    int file;
-
-    file = open(path, O_RDONLY);
+    int file = open(path, O_RDONLY);
+    if (file < 0) {
+        fprintf(stderr, "ERROR: cannot open '%s': %s\n", path, strerror(errno));
+        *buffer = NULL;
+        return -1;
+    }
 
     ssize_t m = read(file, *buffer, size);
     (*buffer)[m] = '\0';

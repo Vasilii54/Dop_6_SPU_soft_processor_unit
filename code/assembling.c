@@ -11,6 +11,8 @@ void init_spu(struct SPU* spu) {
 void assembler(const char *in, const char *dbg, const char *bin, struct SPU *spu) {
     char *buf = NULL; ssize_t len = do_input(&buf, in);
 
+    if (len < 0 || !buf) {printf("escaping func assembler"); return;}
+    
     struct LabelTable lt = {0};
     int total = 0;
 
@@ -42,6 +44,9 @@ void assembler(const char *in, const char *dbg, const char *bin, struct SPU *spu
 
     // --- pass 2: эмиссия ---
     FILE *fdbg = dbg ? fopen(dbg, "w") : NULL;
+    if (dbg && !fdbg) {
+        fprintf(stderr, "WARN: cannot open debug file '%s' for writing\n", dbg);
+    }
     p = buf; int pos = 0;
     while (p < buf + len) {
         char line[MX] = {0};
@@ -58,8 +63,14 @@ void assembler(const char *in, const char *dbg, const char *bin, struct SPU *spu
     }
 
     FILE *fbin = fopen(bin, "wb");
+    if (!fbin) {
+        fprintf(stderr, "ERROR: cannot open '%s' for writing: %s\n", bin, strerror(errno));
+        free(coms); free(buf);
+        return;
+    }
     fwrite(coms, sizeof(int), total, fbin);
     fclose(fbin);
+
     if (fdbg) fclose(fdbg);
     free(coms); free(buf);
 }
