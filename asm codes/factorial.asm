@@ -4,6 +4,12 @@ push 6; считает факториал до 12
 call factorial
 
 out
+
+call justf
+push 888
+out
+pop cx
+
 hlt
 
 factorial:
@@ -19,4 +25,11 @@ sub
 call factorial
 end:
 mul
+ret
+
+
+justf:
+push 777
+out
+pop
 ret
