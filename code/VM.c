@@ -20,11 +20,11 @@ void VM(const char *bin, struct SPU *spu) {
             case 2: /* add */ { int a=Pop(&spu->stk,&spu->err), b=Pop(&spu->stk,&spu->err);
                     Push(&spu->stk, a+b, &spu->err); } break;
             case 3: /* sub */ { int a=Pop(&spu->stk,&spu->err), b=Pop(&spu->stk,&spu->err);
-                                Push(&spu->stk, b-a, &spu->err); } break;   // ← b - a, как в оригинале
+                                Push(&spu->stk, b-a, &spu->err); } break;  
             case 4: /* mul */ { int a=Pop(&spu->stk,&spu->err), b=Pop(&spu->stk,&spu->err);
                                 Push(&spu->stk, a*b, &spu->err); } break;
             case 5: /* divi */ { int a=Pop(&spu->stk,&spu->err), b=Pop(&spu->stk,&spu->err);
-                                Push(&spu->stk, b/a, &spu->err); } break;   // ← b / a, как в оригинале
+                                Push(&spu->stk, b/a, &spu->err); } break; 
             case 6: /* out */
                 printf("%d\n", Top(&spu->stk, &spu->err));
                 break;
