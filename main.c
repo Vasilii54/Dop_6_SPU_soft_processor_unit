@@ -25,8 +25,8 @@ typedef int MY_TYPE;
 #define MX 30
 #define N_COMMANDS 200
 
-#include "./stack/stack.c"
-
+#include "./code/stack/stack.c"
+// видеопамять, массивы и циклы
 void init_spu(struct SPU* spu);
 void assembler(const char* file_in, const char* file_out, const char* file_bin, struct SPU* spu);
 void disassembler(const char* file_in, const char* file_out);
@@ -38,15 +38,8 @@ int get_num_of_label(char *str_value, char** names_labels);
 uint32_t get_num_comm(char* curr);
 
 enum commands {
-    pop = 14,
-    popreg = 78,
-    popmem = 142,
-    pushconst = 33,
-    pushreg = 65,
-    pushmem = 129,
     hlt = 0,
-    buf,
-    add,
+    add = 2,
     sub,
     mul,
     divi,
@@ -177,16 +170,16 @@ void assembler(const char* file_in, const char* file_out, const char* file_bin, 
     }
     assert(names_labels != NULL);
     
-    int commands_keys[MX] = {7368560, 1752397168, 7629928, 6752, 6579297,
+    int commands_keys[MX] = {7368560, 1752397168, 7629928, 6579297,
     6452595, 7107949, 1769367908, 7632239, 7368042, 1778409834, 
-    6644074, 1778410090, 1694524778, 6647402, 5267, 5267, 1819042147, 7628146,
+    6644074, 1778410090, 1694524778, 6647402, 1819042147, 7628146,
     28265, 1953657203
     };
 
     for(int i = 0; i < lines; ++i) { // первый проход - инициализируем метки
         char curr[MX] = {};
         int value = 0;
-
+        // массив имя + адрес метки, 
         int j = 0;
 
         // Читаем одну строку
@@ -205,6 +198,11 @@ void assembler(const char* file_in, const char* file_out, const char* file_bin, 
         if(comment_start != NULL) {
             *comment_start = '\0';
         }
+
+        // После команды идёт число:
+        // превращаем, например,
+        // "push 123"
+        // в команду "push" и число 123
 
         char* space = strchr(curr, ' ');
         char* str_value = NULL;
@@ -342,18 +340,95 @@ void assembler(const char* file_in, const char* file_out, const char* file_bin, 
                     coms[n_com++] = value;
                 }
                 break;
+            case addk:
+                fprintf(f_out, "2\n");
+                coms[n_com++] = add;
+                break;
+            case subk:
+                fprintf(f_out, "3\n");
+                coms[n_com++] = sub;
+                break;
+            case mulk:
+                fprintf(f_out, "4\n");
+                coms[n_com++] = mul;
+                break;
+            case divik:
+                fprintf(f_out, "5\n");
+                coms[n_com++] = divi;
+                break;
+            case outk:
+                fprintf(f_out, "6\n");
+                coms[n_com++] = out;
+                break;
+            case jmpk:
+                value = get_num_of_label(str_value, names_labels);
+                fprintf(f_out, "7\n %d", value);
+                coms[n_com++] = jmp;
+                coms[n_com++] = value;
+                break;
+            case jak:
+                value = get_num_of_label(str_value, names_labels);
+                fprintf(f_out, "8\n %d", value);
+                coms[n_com++] = ja;
+                coms[n_com++] = value;
+                break;
+            case jaek:
+                value = get_num_of_label(str_value, names_labels);
+                fprintf(f_out, "9\n %d", value);
+                coms[n_com++] = jae;
+                coms[n_com++] = value;
+                break;
+            case jbk:
+                value = get_num_of_label(str_value, names_labels);
+                fprintf(f_out, "10\n %d", value);
+                coms[n_com++] = jb;
+                coms[n_com++] = value;
+                break;
+            case jbek:
+                value = get_num_of_label(str_value, names_labels);
+                fprintf(f_out, "11\n %d", value);
+                coms[n_com++] = jbe;
+                coms[n_com++] = value;
+                break;
+            case jek:
+                value = get_num_of_label(str_value, names_labels);
+                fprintf(f_out, "12\n %d", value);
+                coms[n_com++] = je;
+                coms[n_com++] = value;
+                break;
+            case jnek:
+                value = get_num_of_label(str_value, names_labels);
+                fprintf(f_out, "13\n %d", value);
+                coms[n_com++] = jne;
+                coms[n_com++] = value;
+                break;
+            case callk:
+                value = get_num_of_label(str_value, names_labels);
+                fprintf(f_out, "15\n %d", value);
+                coms[n_com++] = call;
+                coms[n_com++] = value;
+                break;
+            case retk:
+                fprintf(f_out, "16\n");
+                coms[n_com++] = ret;
+                break;
+            case ink:
+                fprintf(f_out, "17\n");
+                coms[n_com++] = in;
+                break;
+            case sqrtk:
+                fprintf(f_out, "18\n");
+                coms[n_com++] = sqrtop;
+                break;
+            case hltk:
+                fprintf(f_out, "0\n");
+                coms[n_com++] = hlt;
+                break;
+            
             default:
-                for(size_t i = 0; i < MX; ++i) {
-                    if(num == commands_keys[i]) {
-                        fprintf(f_out, "%d\n", i - 2);
-                        coms[n_com++] = i - 2;
-                    }
-                }
+                printf("Error! Undefined command <%s> in second cycle of assembling\nIts key is: %d\n", curr, get_num_comm(curr));
                 break;
         }
-        
-           
-        
         // Переходим на следующую строку
         if (pos < m && buffer[pos] == '\n')
             ++pos;
@@ -443,25 +518,19 @@ void VM(const char* file_bin, struct SPU* spu) {
 
         // M R K -- левые три бита команд push и pop, M - memory, R - register, K - const
         // тоже каким-то обрзаом в цилл
-        else if (comm == pushconst || comm == pushreg || comm == pushmem) { // Push с разными типами аргументов
-            if(comm == pushconst) {
+        else if (comm == 33 || comm == 65 || comm == 129) { // Push с разными типами аргументов
+            if(comm == 33) {
                 Push(&(spu -> stk), value, &(spu -> err));
-            } else if(comm == pushreg) {
+            } else if(comm == 65) {
                 Push(&(spu -> stk), (spu -> regs)[value], &(spu -> err));
-            } else if(comm == pushmem) {
-                continue; // push в память
-            }
-            
-            // добавить команду для памяти а также блок если несколько единиц, т.е. [CX+67] и др
+            } // добавить команду для памяти а также блок если несколько единиц, т.е. [CX+67] и др
         }
-        else if (comm == pop || comm == popreg || comm == popmem) { // Pop с разными типами аргументов
-            if(comm == pop) {
+        else if (comm == 0xE || comm == 0x4E || comm == 0x8E) { // Pop с разными типами аргументов
+            if(comm == 0xE) {
                 Pop(&(spu -> stk), &(spu -> err));
-            } else if(comm == popreg) {
+            } else if(comm == 0x4E) {
                 (spu -> regs)[value] = Pop(&(spu -> stk), &(spu -> err));
-            } else if(comm == popmem) {
-                continue; // добавить pop в память
-            }
+            } // добавить pop в память
         }
         else if (comm == add) {
             MY_TYPE a = Pop(&(spu -> stk), &(spu -> err));
@@ -532,9 +601,9 @@ void VM(const char* file_bin, struct SPU* spu) {
             }
         }
         else if (comm == call) {
-            Push(&(spu -> stk_calls), ip, &(spu -> err)); // + 1 чтобы вернуться не на call а на следующее за ним
+            Push(&(spu -> stk_calls), ip + 1, &(spu -> err)); // + 1 чтобы вернуться не на call а на следующее за ним
             ON_DBG(printf("Top of stk_calls is: %d\nPrevious ip is %d", Top(&(spu -> stk_calls), &(spu -> err)), ip);)
-            ip = spu -> labels[value] - 1;
+            ip = spu -> labels[value];
             ON_DBG(printf("Now ip is %d\n", ip);)
         }
         else if (comm == ret) {
