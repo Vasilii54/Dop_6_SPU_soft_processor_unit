@@ -1,3 +1,6 @@
+#ifndef STACK_C
+#define STACK_C
+
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -429,3 +432,4 @@ void stk_destroy(struct stack_t* stk) {
     stk -> size = 0;
     stk -> capacity = 0;
 }
+#endif // STACK_C
